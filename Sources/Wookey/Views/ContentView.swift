@@ -157,14 +157,24 @@ private struct SidebarToolbarArtwork: NSViewRepresentable {
             applyArtwork()
         }
 
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            // SwiftUI can attach the toolbar after installing the window's content.
-            Task { @MainActor [weak self] in self?.applyArtwork() }
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if let window {
+                NotificationCenter.default.removeObserver(self, name: NSWindow.didUpdateNotification, object: window)
+            }
+            super.viewWillMove(toWindow: newWindow)
         }
 
-        override func layout() {
-            super.layout()
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            // SwiftUI can rebuild toolbar items without laying out the split view again.
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(windowDidUpdate(_:)), name: NSWindow.didUpdateNotification, object: window
+            )
+            applyArtwork()
+        }
+
+        @objc private func windowDidUpdate(_ notification: Notification) {
             applyArtwork()
         }
 
@@ -182,8 +192,10 @@ private struct SidebarToolbarArtwork: NSViewRepresentable {
             }
             if item.view !== button {
                 // Keep the existing slot and size so the button tracks the sidebar divider.
-                button.preferredWidth = item.view?.fittingSize.width
-                button.invalidateIntrinsicContentSize()
+                if let width = item.view?.fittingSize.width, width > 0 {
+                    button.preferredWidth = width
+                    button.invalidateIntrinsicContentSize()
+                }
                 item.view = button
             }
         }
