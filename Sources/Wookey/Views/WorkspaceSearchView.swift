@@ -19,7 +19,6 @@ struct WorkspaceSearchView: View {
         case copyValue(String)
         case history(HistoryKind)
         case historyEntry(HistoryKind, UUID)
-        case previewClipboardImage(UUID)
         case openApplication(InstalledApplication)
         case openFile(URL)
         case openWebAddress(URL)
@@ -33,7 +32,6 @@ struct WorkspaceSearchView: View {
             case .copy, .copyValue: L10n.text("복사")
             case .history: L10n.text("보기")
             case .historyEntry(let kind, _): kind == .clipboard ? L10n.text("다시 복사") : L10n.text("열기")
-            case .previewClipboardImage: L10n.text("이미지 미리보기")
             }
         }
     }
@@ -50,6 +48,7 @@ struct WorkspaceSearchView: View {
         var symbol: String
         var keyword: String? = nil
         var searchAliases: [String] = []
+        var clipboardImageID: UUID? = nil
 
         var isValue: Bool {
             if case .copyValue = id { return true }
@@ -83,12 +82,10 @@ struct WorkspaceSearchView: View {
         if let historyKind {
             let entries = history.entries(historyKind).sorted { $0.date > $1.date }.compactMap { entry -> Result? in
                 guard terms.allSatisfy({ entry.name.localizedCaseInsensitiveContains($0) }) else { return nil }
-                let destination: Destination = historyKind == .clipboard && entry.canPreviewClipboardImage
-                    ? .previewClipboardImage(entry.id)
-                    : .historyEntry(historyKind, entry.id)
                 return Result(
-                    id: destination, name: entry.name,
-                    detail: entry.date.formatted(date: .abbreviated, time: .shortened), symbol: entry.symbol
+                    id: .historyEntry(historyKind, entry.id), name: entry.name,
+                    detail: entry.date.formatted(date: .abbreviated, time: .shortened), symbol: entry.symbol,
+                    clipboardImageID: historyKind == .clipboard && entry.canPreviewClipboardImage ? entry.id : nil
                 )
             }
             return (entries, nil)
@@ -472,11 +469,30 @@ struct WorkspaceSearchView: View {
                                     .font(.pretendard(.caption))
                                     .foregroundStyle(.secondary)
                             }
-                            .padding(.horizontal, 10)
+                            .padding(.leading, 10)
+                            .padding(.trailing, historyKind == .clipboard ? 42 : 10)
                             .frame(height: entry.isValue ? 44 : 34)
                         }
                         .buttonStyle(WookeyHoverButtonStyle(selected: selected == entry.id))
                         .accessibilityAddTraits(selected == entry.id ? .isSelected : [])
+                        .overlay(alignment: .trailing) {
+                            if let id = entry.clipboardImageID {
+                                Button {
+                                    guard let screenshot = history.entries(.clipboard).first(where: { $0.id == id }) else { return }
+                                    selected = entry.id
+                                    imagePreview = screenshot
+                                } label: {
+                                    Image(systemName: "eye")
+                                        .font(.system(size: 13, weight: .medium))
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 30, height: 28)
+                                }
+                                .buttonStyle(WookeyHoverButtonStyle(cornerRadius: 7))
+                                .accessibilityLabel(L10n.text("이미지 미리보기"))
+                                .help(L10n.text("이미지 미리보기"))
+                                .padding(.trailing, 5)
+                            }
+                        }
                         .id(entry.id)
                     }
                 }
@@ -538,8 +554,6 @@ struct WorkspaceSearchView: View {
             else { history.openFile(entry) }
             if let failure = history.errors[kind] { actionError = failure }
             else { close() }
-        case .previewClipboardImage(let id):
-            imagePreview = history.entries(.clipboard).first { $0.id == id }
         case .openApplication(let application):
             if NSWorkspace.shared.open(URL(fileURLWithPath: application.path)) {
                 close()
