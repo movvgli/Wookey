@@ -53,6 +53,7 @@ final class LocalHistoryStore {
         var webURL: URL? = nil
 
         var canPreviewClipboardImage: Bool { symbol == "photo" }
+        var clipboardSymbol: String { symbol == "text.alignleft" ? HistoryKind.clipboard.symbol : symbol }
     }
 
     private struct Settings: Codable {

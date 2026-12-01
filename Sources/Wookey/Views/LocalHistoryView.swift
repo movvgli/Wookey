@@ -221,7 +221,7 @@ struct LocalHistoryView: View {
     }
 
     private func clipboardPreview(_ entry: LocalHistoryStore.Entry) -> some View {
-        let symbol = entry.symbol == "text.alignleft" ? HistoryKind.clipboard.symbol : entry.symbol
+        let symbol = entry.clipboardSymbol
         return HStack(spacing: 10) {
             WookeyActionIcon(symbol: symbol, tint: WookeyActionTint(symbol: symbol), size: 20)
             VStack(alignment: .leading, spacing: 3) {

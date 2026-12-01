@@ -84,7 +84,8 @@ struct WorkspaceSearchView: View {
                 guard terms.allSatisfy({ entry.name.localizedCaseInsensitiveContains($0) }) else { return nil }
                 return Result(
                     id: .historyEntry(historyKind, entry.id), name: entry.name,
-                    detail: entry.date.formatted(date: .abbreviated, time: .shortened), symbol: entry.symbol,
+                    detail: entry.date.formatted(date: .abbreviated, time: .shortened),
+                    symbol: historyKind == .clipboard ? entry.clipboardSymbol : entry.symbol,
                     clipboardImageID: historyKind == .clipboard && entry.canPreviewClipboardImage ? entry.id : nil
                 )
             }
